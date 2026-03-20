@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>沉浸式星空与流星动画</title>
+    <style>
+        /* 全局重置与基础样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden; /* 防止出现滚动条 */
+            background-color: #050505; /* 兜底背景色 */
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        /* 画布样式 */
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* 背景渐变，模拟深空 */
+        .background-gradient {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+            z-index: 0;
+        }
+
+        /* UI 控制面板 - 玻璃拟态风格 */
+        .ui-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 280px;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            z-index: 10;
+            color: #fff;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+            transition: opacity 0.3s ease;
+        }
+
+        .ui-panel:hover {
+            opacity: 1;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .ui-header {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+            padding-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .control-group {
+            margin-bottom: 15px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            margin-bottom: 5px;
+        }
+
+        /* 自定义滑块样式 */
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #fff;
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            background-color: #00ff88;
+            border-radius: 50%;
+            box-shadow: 0 0 5px #00ff88;
+            margin-right: 5px;
+        }
+
+        /* 简单的提示信息 */
+        .hint {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: rgba(255, 255, 255, 0.4);
+            font-size: 12px;
+            z-index: 5;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 背景层 -->
+    <div class="background-gradient"></div>
+
+    <!-- 画布层 -->
+    <canvas id="starCanvas"></canvas>
+
+    <!-- UI 控制面板 -->
+    <aside class="ui-panel">
+        <div class="ui-header">
+            <span><span class="status-indicator"></span>星空控制台</span>
+        </div>
+
+        <div class="control-group">
+            <label for="starCount">星星数量: <span id="starCountVal">800</span></label>
+            <input type="range" id="starCount" min="100" max="2000" value="800">
+        </div>
+
+        <div class="control-group">
+            <label for="meteorFreq">流星频率: <span id="meteorFreqVal">中</span></label>
+            <input type="range" id="meteorFreq" min="0" max="10" value="5">
+        </div>
+
+        <div class="control-group">
+            <label for="speedMultiplier">时间流速: <span id="speedVal">1.0x</span></label>
+            <input type="range" id="speedMultiplier" min="0.1" max="3.0" step="0.1" value="1.0">
+        </div>
+    </aside>
+
+    <div class="hint">移动鼠标可体验视差效果</div>
+
+    <script>
+        /**
+         * 星空动画核心逻辑
+         * 使用 ES6 Class 结构化代码，便于维护和扩展
+         */
+        const canvas = document.getElementById('starCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // 配置参数
+        const config = {
+            starCount: 800,
+            meteorFrequency: 0.005, // 基础概率
+            speedMultiplier: 1.0,
+            baseSpeed: 0.05,
+            parallaxStrength: 0.05 // 视差强度
+        };
+
+        // 状态变量
+        let width, height;
+        let stars = [];
+        let meteors = [];
+        let mouse = { x: 0, y: 0 };
+        let targetMouse = { x: 0, y: 0 }; // 用于平滑过渡
+
+        // 工具函数：生成随机数
+        const random = (min, max) => Math.random() * (max - min) + min;
+
+        /**
+         * 星星类
+         * 负责绘制背景中的静态/闪烁星星
+         */
+        class Star {
+            constructor() {
+                this.reset();
+                // 初始化时随机分布在屏幕上，而不是只从边缘生成
+                this.y = random(0, height);
+            }
+
+            reset() {
+                this.x = random(0, width);
+                this.y = random(0, height);
+                this.z = random(0.5, 2); // 深度因子，用于视差
+                this.size = random(0.5, 2);
+                this.opacity = random(0.1, 0.8);
+                this.twinkleSpeed = random(0.005, 0.02);
+                this.twinkleDir = Math.random() > 0.5 ? 1 : -1;
+            }
+
+            update() {
+                // 闪烁效果
+                this.opacity += this.twinkleSpeed * this.twinkleDir * config.speedMultiplier;
+                if (this.opacity >= 1 || this.opacity <= 0.2) {
+                    this.twinkleDir *= -1;
+                }
+
+                // 视差移动：根据鼠标位置反向移动，模拟3D感
+                // 越远的星星(z越小)移动越慢
+                const parallaxX = (mouse.x - width / 2) * config.parallaxStrength * this.z;
+                const parallaxY = (mouse.y - height / 2) * config.parallaxStrength * this.z;
+
+                this.draw(parallaxX, parallaxY);
+            }
+
+            draw(px, py) {
+                ctx.beginPath();
+                ctx.arc(this.x + px, this.y + py, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.fill();
+            }
+        }
+
+        /**
+         * 流星类
+         * 负责绘制划过天际的流星
+         */
+        class Meteor {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                // 从右侧或上方随机位置生成
+                this.x = random(0, width * 1.5);
+                this.y = random(-100, -10);
+
+                // 流星角度：大约 45 度角下落
+                this.angle = Math.PI / 4 + random(-0.1, 0.1);
+                this.speed = random(10, 20) * config.speedMultiplier;
+                this.length = random(100, 300);
+                this.opacity = 0;
+                this.fadeIn = true;
+                this.dead = false;
+            }
+
+            update() {
+                if (this.dead) return;
+
+                // 移动
+                this.x -= Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+
+                // 透明度渐变
+                if (this.fadeIn) {
+                    this.opacity += 0.05;
+                    if (this.opacity >= 1) this.fadeIn = false;
+                } else {
+                    // 接近消失时淡出
+                    if (this.x < -this.length || this.y > height + this.length) {
+                        this.dead = true;
+                    }
+                }
+
+                this.draw();
+            }
+
+            draw() {
+                if (this.dead) return;
+
+                // 计算流星尾部的坐标
+                const tailX = this.x + Math.cos(this.angle) * this.length;
+                const tailY = this.y - Math.sin(this.angle) * this.length;
+
+                // 创建线性渐变，模拟拖尾
+                const gradient = ctx.createLinearGradient(this.x, this.y, tailX, tailY);
+                gradient.addColorStop(0, `rgba(255, 255, 255, ${this.opacity})`);
+                gradient.addColorStop(0.1, `rgba(255, 255, 255, ${this.opacity * 0.8})`);
+                gradient.addColorStop(1, `rgba(255, 255, 255, 0)`);
+
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(tailX, tailY);
+                ctx.strokeStyle = gradient;
+                ctx.lineWidth = 2;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                // 头部光晕
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 1.5, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity})`;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = "white";
+                ctx.fill();
+                ctx.shadowBlur = 0; // 重置阴影，避免影响其他绘制
+            }
+        }
+
+        /**
+         * 初始化与事件监听
+         */
+        function init() {
+            resize();
+            createStars();
+
+            // 监听窗口大小变化
+            window.addEventListener('resize', resize);
+
+            // 监听鼠标移动
+            window.addEventListener('mousemove', (e) => {
+                targetMouse.x = e.clientX;
+                targetMouse.y = e.clientY;
+            });
+
+            // 监听触摸移动
+            window.addEventListener('touchmove', (e) => {
+                targetMouse.x = e.touches[0].clientX;
+                targetMouse.y = e.touches[0].clientY;
+            });
+
+            // UI 控制绑定
+            bindControls();
+
+            // 启动动画循环
+            animate();
+        }
+
+        function resize() {
+            width = window.innerWidth;
+            height = window.innerHeight;
+
+            // 处理高分屏
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            ctx.scale(dpr, dpr);
+
+            // 样式宽高
+            canvas.style.width = `${width}px`;
+            canvas.style.height = `${height}px`;
+        }
+
+        function createStars() {
+            stars = [];
+            for (let i = 0; i < config.starCount; i++) {
+                stars.push(new Star());
+            }
+        }
+
+        function bindControls() {
+            const starCountInput = document.getElementById('starCount');
+            const starCountVal = document.getElementById('starCountVal');
+
+            const meteorFreqInput = document.getElementById('meteorFreq');
+            const meteorFreqVal = document.getElementById('meteorFreqVal');
+
+            const speedInput = document.getElementById('speedMultiplier');
+            const speedVal = document.getElementById('speedVal');
+
+            // 星星数量控制
+            starCountInput.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value);
+                config.starCount = val;
+                starCountVal.textContent = val;
+                // 重新生成星星数组
+                createStars();
+            });
+
+            // 流星频率控制 (0-10 映射到 0 - 0.05)
+            meteorFreqInput.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value);
+                config.meteorFrequency = val * 0.005;
+                let text = "低";
+                if(val > 3) text = "中";
+                if(val > 7) text = "高";
+                meteorFreqVal.textContent = text;
+            });
+
+            // 速度控制
+            speedInput.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                config.speedMultiplier = val;
+                speedVal.textContent = val.toFixed(1) + "x";
+            });
+        }
+
+        /**
+         * 动画主循环
+         */
+        function animate() {
+            // 清空画布
+            ctx.clearRect(0, 0, width, height);
+
+            // 平滑鼠标移动
+            mouse.x += (targetMouse.x - mouse.x) * 0.1;
+            mouse.y += (targetMouse.y - mouse.y) * 0.1;
+
+            // 更新绘制星星
+            stars.forEach(star => star.update());
+
+            // 随机生成流星
+            if (Math.random() < config.meteorFrequency) {
+                meteors.push(new Meteor());
+            }
+
+            // 更新绘制流星
+            // 倒序遍历以便安全删除
+            for (let i = meteors.length - 1; i >= 0; i--) {
+                meteors[i].update();
+                if (meteors[i].dead) {
+                    meteors.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // 启动
+        init();
+
+    </script>
+</body>
+</html>

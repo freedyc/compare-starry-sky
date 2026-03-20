@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>星空实例对比 · Starry Sky Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0c12;
+      --surface: #12151f;
+      --border: rgba(120, 160, 220, 0.12);
+      --text: #e8ecf4;
+      --muted: #8b95a8;
+      --accent: #7eb8ff;
+      --accent-dim: rgba(126, 184, 255, 0.15);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Noto Sans SC", system-ui, sans-serif;
+      line-height: 1.5;
+    }
+
+    .layout {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 28px 24px 48px;
+    }
+
+    header {
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 22px;
+    }
+
+    header h1 {
+      font-family: "DM Serif Display", Georgia, serif;
+      font-weight: 400;
+      font-size: clamp(1.75rem, 4vw, 2.25rem);
+      letter-spacing: 0.02em;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 52ch;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-bottom: 22px;
+    }
+
+    .toolbar button {
+      font-family: inherit;
+      font-size: 0.875rem;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .toolbar button:hover {
+      background: var(--accent-dim);
+      border-color: rgba(126, 184, 255, 0.35);
+    }
+
+    .toolbar .hint {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    section {
+      margin-bottom: 36px;
+    }
+
+    section h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 14px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      font-weight: 600;
+      color: var(--accent);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+
+    tr:last-child td { text-decoration: none; border-bottom: none; }
+
+    tr:hover td { background: rgba(126, 184, 255, 0.04); }
+
+    td.mono {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      font-size: 0.72rem;
+      font-weight: 500;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 18px;
+    }
+
+    .card {
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .card-head h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .card-actions button {
+      font-family: inherit;
+      font-size: 0.75rem;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--accent);
+      cursor: pointer;
+    }
+
+    .card-actions button:hover {
+      background: var(--accent-dim);
+    }
+
+    .frame-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      background: #000;
+    }
+
+    .frame-wrap:fullscreen {
+      aspect-ratio: unset;
+      height: 100vh;
+      width: 100vw;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .frame-wrap:fullscreen iframe {
+      flex: 1;
+      height: 100%;
+      border: 0;
+    }
+
+    .frame-wrap iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .fs-hint {
+      display: none;
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 2;
+      font-size: 0.75rem;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      pointer-events: none;
+    }
+
+    .frame-wrap:fullscreen .fs-hint {
+      display: block;
+    }
+
+    @media (max-width: 520px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <header>
+      <h1>星空生成对比</h1>
+      <p>同一需求下多个模型产出的静态页面并排预览。下表由当前仓库内 HTML 源码归纳；点击下方卡片可在容器内全屏查看单实例（Esc 退出浏览器全屏）。</p>
+    </header>
+
+    <div class="toolbar">
+      <button type="button" id="btn-export-json">导出对比 JSON</button>
+      <button type="button" id="btn-copy-json">复制 JSON</button>
+      <span class="hint">若 iframe 空白，请用本地静态服务器打开本目录（部分浏览器限制 file:// 嵌套）。</span>
+    </div>
+
+    <section aria-labelledby="tbl-label">
+      <h2 id="tbl-label">对比数据</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>来源</th>
+              <th>文件</th>
+              <th>渲染</th>
+              <th>星星规模</th>
+              <th>流星</th>
+              <th>Retina</th>
+              <th>其它特性</th>
+            </tr>
+          </thead>
+          <tbody id="compare-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section aria-labelledby="grid-label">
+      <h2 id="grid-label">实时预览</h2>
+      <div class="grid" id="preview-grid"></div>
+    </section>
+  </div>
+
+  <script>
+    /** 对比元数据：与仓库内各 *-starry-sky.html 一一对应 */
+    const DEMOS = [
+      {
+        id: "glm-flash",
+        label: "GLM 4.7 Flash（本地）",
+        file: "local-glm-4.7-flash-starry-sky.html",
+        render: "Canvas 2D",
+        stars: "默认 800，可调 100–2000",
+        meteors: "概率生成，频率可调",
+        retina: "devicePixelRatio",
+        extras: "侧栏控制台、视差提示",
+      },
+      {
+        id: "qwen-css",
+        label: "Qwen3.7 + Opus 4.6 Flash（本地）",
+        file: "local-qwen3.7-27B-Cloud-opu-4-6-flash-starry-sky.html",
+        render: "纯 CSS + DOM",
+        stars: "200 个 div",
+        meteors: "CSS @keyframes 流星",
+        retina: "—",
+        extras: "无 Canvas，径向渐变背景",
+      },
+      {
+        id: "antigravity",
+        label: "Antigravity",
+        file: "antigravity-id-starry-sky.html",
+        render: "Canvas 2D",
+        stars: "固定 400",
+        meteors: "每帧概率 1%",
+        retina: "整数像素画布",
+        extras: "星云 CSS 叠加层、标题 UI",
+      },
+      {
+        id: "codex-ide",
+        label: "Codex IDE",
+        file: "codex-ide-starry-sky.html",
+        render: "Canvas 2D",
+        stars: "240",
+        meteors: "定时生成 + 尾迹分段",
+        retina: "dpr ≤ 2",
+        extras: "色相 200–235、底部说明",
+      },
+      {
+        id: "composer2",
+        label: "Cursor Composer 2",
+        file: "curosr-composer2-starry-sky.html",
+        render: "Canvas 2D",
+        stars: "随分辨率 ~ (w×h)/3500，上限 420",
+        meteors: "时间间隔随机",
+        retina: "dpr ≤ 2",
+        extras: "深空底色 #050810",
+      },
+      {
+        id: "cursor-codex",
+        label: "Cursor Codex",
+        file: "curosr-codex-starry-sky.html",
+        render: "Canvas 2D",
+        stars: "分层半径与色相",
+        meteors: "对象池 6 条",
+        retina: "pixelRatio ≤ 2",
+        extras: "径向渐变夜空",
+      },
+      {
+        id: "claude-opus",
+        label: "Claude Opus",
+        file: "cursor-claude-opus-starry-sky.html",
+        render: "Canvas 2D",
+        stars: "min(800, floor(WH/2400))",
+        meteors: "对象池 8 条",
+        retina: "未 scale DPR",
+        extras: "纯黑背景、class 结构",
+      },
+      {
+        id: "windsurf-swe",
+        label: "Windsurf IDE（SWE 1.5 false）",
+        file: "windsurf-ide-swe-1-5-false-starry-sky.html",
+        render: "Canvas 2D + DOM/CSS 流星",
+        stars: "固定 200，闪烁 + 光晕",
+        meteors: "CSS 流星每 2s + 点击画布追加",
+        retina: "未 scale DPR",
+        extras: "Canvas 重绘线性夜空调、居中标题",
+      },
+      {
+        id: "opencode-bigpickle",
+        label: "OpenCode IDE（Bigpickle）",
+        file: "opencode-ide-bigpickle-starry-sky.html",
+        render: "纯 CSS + DOM",
+        stars: "200 个 div，scale 闪烁",
+        meteors: "DOM + @keyframes shoot，1.5–4s 随机调度",
+        retina: "—",
+        extras: "无 Canvas，.milky-way 弱光斑层",
+      },
+      {
+        id: "kiro-auto",
+        label: "Kiro IDE（Auto）",
+        file: "kiro-ide-auto-starry-sky.html",
+        render: "Canvas 2D",
+        stars: "固定 300，resize 重初始化",
+        meteors: "Canvas 渐变尾迹，帧计数 + 随机触发",
+        retina: "未 scale DPR",
+        extras: "径向渐变深蓝夜幕",
+      },
+      {
+        id: "zed-grok4",
+        label: "Zed IDE（Grok 4）",
+        file: "zed-ide-grok4-starry-sky.html",
+        render: "Canvas 2D",
+        stars: "固定 500，正弦闪烁",
+        meteors: "时间阈值触发，线性渐变尾迹",
+        retina: "未 scale DPR",
+        extras: "纯黑背景；const meteorInterval 被二次赋值或致脚本中断；resize 不重建星位",
+      },
+    ];
+
+    function buildComparisonPayload() {
+      const exportedAt = new Date().toISOString();
+      return {
+        exportedAt,
+        count: DEMOS.length,
+        rows: DEMOS.map((d) => ({
+          id: d.id,
+          label: d.label,
+          file: d.file,
+          render: d.render,
+          stars: d.stars,
+          meteors: d.meteors,
+          retina: d.retina,
+          extras: d.extras,
+        })),
+      };
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById("compare-body");
+      tbody.innerHTML = DEMOS.map(
+        (d) => `
+        <tr data-file="${d.file}">
+          <td><span class="badge">${d.label}</span></td>
+          <td class="mono">${d.file}</td>
+          <td>${d.render}</td>
+          <td>${d.stars}</td>
+          <td>${d.meteors}</td>
+          <td>${d.retina}</td>
+          <td>${d.extras}</td>
+        </tr>
+      `
+      ).join("");
+    }
+
+    function renderGrid() {
+      const grid = document.getElementById("preview-grid");
+      grid.innerHTML = DEMOS.map(
+        (d) => `
+        <article class="card" data-file="${d.file}">
+          <div class="card-head">
+            <h3 title="${d.label}">${d.label}</h3>
+            <div class="card-actions">
+              <button type="button" class="btn-fs" aria-label="全屏查看 ${d.label}">全屏</button>
+            </div>
+          </div>
+          <div class="frame-wrap" tabindex="-1">
+            <span class="fs-hint">Esc 退出全屏</span>
+            <iframe
+              title="${d.label}"
+              src="${d.file}"
+              loading="lazy"
+              sandbox="allow-scripts allow-same-origin"
+              referrerpolicy="no-referrer"
+            ></iframe>
+          </div>
+        </article>
+      `
+      ).join("");
+
+      grid.querySelectorAll(".card").forEach((card) => {
+        const wrap = card.querySelector(".frame-wrap");
+        const btn = card.querySelector(".btn-fs");
+
+        function enterFs() {
+          const el = wrap;
+          const req =
+            el.requestFullscreen ||
+            el.webkitRequestFullscreen ||
+            el.msRequestFullscreen;
+          if (req) {
+            req.call(el).catch(() => {
+              window.open(card.dataset.file, "_blank", "noopener");
+            });
+          } else {
+            window.open(card.dataset.file, "_blank", "noopener");
+          }
+        }
+
+        btn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          enterFs();
+        });
+      });
+    }
+
+    document.getElementById("btn-export-json").addEventListener("click", () => {
+      const data = buildComparisonPayload();
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: "application/json",
+      });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `starry-sky-compare-${data.exportedAt.slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+
+    document.getElementById("btn-copy-json").addEventListener("click", async () => {
+      const text = JSON.stringify(buildComparisonPayload(), null, 2);
+      try {
+        await navigator.clipboard.writeText(text);
+        alert("已复制到剪贴板");
+      } catch {
+        prompt("复制以下内容：", text);
+      }
+    });
+
+    renderTable();
+    renderGrid();
+  </script>
+</body>
+</html>

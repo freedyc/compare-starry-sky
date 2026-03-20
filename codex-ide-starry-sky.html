@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>流星星空</title>
+    <style>
+      :root {
+        --sky-top: #020412;
+        --sky-mid: #07132e;
+        --sky-bottom: #120f2a;
+        --glow-a: rgba(68, 124, 255, 0.2);
+        --glow-b: rgba(255, 255, 255, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 20% 20%, var(--glow-a), transparent 30%),
+          radial-gradient(circle at 80% 15%, var(--glow-b), transparent 25%),
+          linear-gradient(to bottom, var(--sky-top), var(--sky-mid) 45%, var(--sky-bottom));
+        font-family: "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      }
+
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background:
+          radial-gradient(circle at center, transparent 0 58%, rgba(0, 0, 0, 0.28) 100%);
+        pointer-events: none;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .hint {
+        position: fixed;
+        left: 24px;
+        bottom: 20px;
+        color: rgba(255, 255, 255, 0.7);
+        font-size: 14px;
+        letter-spacing: 0.08em;
+        text-shadow: 0 0 12px rgba(255, 255, 255, 0.25);
+        user-select: none;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="sky"></canvas>
+    <div class="hint">双击 HTML 直接打开即可</div>
+
+    <script>
+      const canvas = document.getElementById("sky");
+      const ctx = canvas.getContext("2d");
+
+      let width = 0;
+      let height = 0;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      const stars = [];
+      const meteors = [];
+      const starCount = 240;
+      const meteorTrailSteps = 18;
+
+      function random(min, max) {
+        return Math.random() * (max - min) + min;
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        initStars();
+      }
+
+      function initStars() {
+        stars.length = 0;
+        for (let i = 0; i < starCount; i += 1) {
+          const depth = Math.random();
+          stars.push({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            r: random(0.4, 1.8 + depth * 1.6),
+            alpha: random(0.35, 1),
+            twinkleSpeed: random(0.4, 1.8),
+            twinkleOffset: random(0, Math.PI * 2),
+            drift: random(-0.015, 0.015),
+            hue: random(200, 235),
+          });
+        }
+      }
+
+      function spawnMeteor() {
+        const startX = random(width * 0.15, width * 0.95);
+        const startY = random(-height * 0.05, height * 0.35);
+        const speed = random(11, 18);
+        const angle = random(Math.PI / 3.8, Math.PI / 2.8);
+        meteors.push({
+          x: startX,
+          y: startY,
+          vx: -Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          length: random(120, 220),
+          life: 0,
+          ttl: random(32, 54),
+          thickness: random(1.2, 2.2),
+          glow: random(12, 20),
+        });
+      }
+
+      function scheduleMeteor() {
+        spawnMeteor();
+        const next = random(900, 2600);
+        window.setTimeout(scheduleMeteor, next);
+      }
+
+      function drawNebula(time) {
+        const pulse = 0.5 + Math.sin(time * 0.00015) * 0.08;
+        const nebulaA = ctx.createRadialGradient(
+          width * 0.22,
+          height * 0.24,
+          0,
+          width * 0.22,
+          height * 0.24,
+          width * 0.34
+        );
+        nebulaA.addColorStop(0, `rgba(64, 110, 255, ${0.08 + pulse * 0.06})`);
+        nebulaA.addColorStop(1, "rgba(64, 110, 255, 0)");
+        ctx.fillStyle = nebulaA;
+        ctx.fillRect(0, 0, width, height);
+
+        const nebulaB = ctx.createRadialGradient(
+          width * 0.75,
+          height * 0.18,
+          0,
+          width * 0.75,
+          height * 0.18,
+          width * 0.26
+        );
+        nebulaB.addColorStop(0, "rgba(255, 255, 255, 0.04)");
+        nebulaB.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.fillStyle = nebulaB;
+        ctx.fillRect(0, 0, width, height);
+      }
+
+      function drawStars(time) {
+        for (const star of stars) {
+          const twinkle =
+            0.55 +
+            0.45 * Math.sin(time * 0.0013 * star.twinkleSpeed + star.twinkleOffset);
+          star.x += star.drift;
+
+          if (star.x < -2) star.x = width + 2;
+          if (star.x > width + 2) star.x = -2;
+
+          const glow = star.r * 5;
+          ctx.beginPath();
+          ctx.fillStyle = `hsla(${star.hue}, 90%, 88%, ${star.alpha * twinkle * 0.18})`;
+          ctx.arc(star.x, star.y, glow, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha * twinkle})`;
+          ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      function drawMeteors() {
+        for (let i = meteors.length - 1; i >= 0; i -= 1) {
+          const meteor = meteors[i];
+          meteor.life += 1;
+          meteor.x += meteor.vx;
+          meteor.y += meteor.vy;
+
+          if (meteor.life > meteor.ttl || meteor.x < -meteor.length || meteor.y > height + meteor.length) {
+            meteors.splice(i, 1);
+            continue;
+          }
+
+          const progress = meteor.life / meteor.ttl;
+          const alpha = Math.sin(progress * Math.PI);
+
+          for (let step = 0; step < meteorTrailSteps; step += 1) {
+            const t = step / meteorTrailSteps;
+            const tx = meteor.x - meteor.vx * t * 3.2;
+            const ty = meteor.y - meteor.vy * t * 3.2;
+            const radius = meteor.thickness * (1 - t * 0.9);
+            const glow = meteor.glow * (1 - t);
+
+            ctx.beginPath();
+            ctx.fillStyle = `rgba(180, 220, 255, ${alpha * (1 - t) * 0.22})`;
+            ctx.arc(tx, ty, glow, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.fillStyle = `rgba(255, 255, 255, ${alpha * (1 - t * 0.7)})`;
+            ctx.arc(tx, ty, Math.max(radius, 0.3), 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(170, 215, 255, ${alpha * 0.7})`;
+          ctx.lineWidth = meteor.thickness;
+          ctx.moveTo(meteor.x, meteor.y);
+          ctx.lineTo(
+            meteor.x - meteor.vx * 5.5,
+            meteor.y - meteor.vy * 5.5
+          );
+          ctx.stroke();
+        }
+      }
+
+      function animate(time) {
+        ctx.clearRect(0, 0, width, height);
+        drawNebula(time);
+        drawStars(time);
+        drawMeteors();
+        requestAnimationFrame(animate);
+      }
+
+      window.addEventListener("resize", resize);
+
+      resize();
+      scheduleMeteor();
+      requestAnimationFrame(animate);
+    </script>
+  </body>
+</html>
